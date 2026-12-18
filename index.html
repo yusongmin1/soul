@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0a0812">
+  <meta name="description" content="地牢之魂：回响 —— 俯视角动作 Roguelike 地牢探险。选择你的英雄，打开宝箱、收集金币、在流浪商人处购买装备，激活魂印开启传送门，在程序生成的地牢中对抗无尽怪物。">
+  <title>地牢之魂：回响 · Dungeon Souls Echo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141024'/%3E%3Cpath d='M16 5l7 9-7 13-7-13z' fill='%23f2c46b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=20261217-6">
+</head>
+<body data-state="menu">
+  <!-- 内联 SVG 图标库 -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m18 20 2-2"/></symbol>
+    <symbol id="i-bow" viewBox="0 0 24 24"><path d="M5 4c8 2 12 8 14 16"/><path d="M5 4l4 14 10 2"/><path d="M7 16 19 6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4 0-6 1-9Z"/></symbol>
+    <symbol id="i-axe" viewBox="0 0 24 24"><path d="m14 3 7 7-4 4-7-7z"/><path d="M10 7 3 14"/><path d="m5 17 5-5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-dagger" viewBox="0 0 24 24"><path d="M20 4 9 15l-3 3-3-3 3-3L17 2z"/><path d="m4 16 4 4"/><path d="m3 21 2-2"/></symbol>
+    <symbol id="i-halo" viewBox="0 0 24 24"><circle cx="12" cy="13" r="5"/><path d="M7 5c2-2 8-2 10 0"/><path d="M12 2v3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-boot" viewBox="0 0 24 24"><path d="M8 3v9l-3 4v4h14v-3c-4 0-7-1-8-4V3z"/><path d="M8 8h4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.3 1 6.2L12 17l-5.5 3 1-6.2L3 9.5l6.3-.9z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M11 4h9v9"/><path d="m4 14 6 6"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2.5 1.3 4 3 5v3h8v-3c1.7-1 3-2.5 3-5a7 7 0 0 0-7-7Z"/><circle cx="9" cy="11" r="1.4"/><circle cx="15" cy="11" r="1.4"/><path d="M11 17v2M13 17v2"/></symbol>
+    <symbol id="i-crystal" viewBox="0 0 24 24"><path d="m12 2 6 6-6 14L6 8z"/><path d="M6 8h12"/><path d="m12 2-2 6 2 14 2-14z"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="m9 3 3 2 3-2M9 21l3-2 3 2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-fang" viewBox="0 0 24 24"><path d="M5 4c0 8 3 14 7 17 4-3 7-9 7-17-2 2-4 3-7 3S7 6 5 4Z"/><path d="m9 8 1 5M15 8l-1 5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M18.5 5.5a8.5 8.5 0 0 1 0 13"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m16 9 5 6M21 9l-5 6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="m12 3 4 5-4 13-4-13z"/><path d="M8 8h8"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1.6 12H3.4z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/><path d="M9 13h6"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M14.5 9.5h-3.2a1.8 1.8 0 0 0 0 3.6h2.2a1.8 1.8 0 0 1 0 3.6H9.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="m11 11 9 9M17 17l2-2M14 14l2-2"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><rect x="8" y="13" width="8" height="5"/></symbol>
+    <!-- 装备专属图标 -->
+    <symbol id="i-staff" viewBox="0 0 24 24"><path d="M4 21 14 9"/><circle cx="16" cy="6.5" r="3"/><path d="M15 3.4c1.4.4 2.4 1.4 2.8 2.8"/></symbol>
+    <symbol id="i-twin-dagger" viewBox="0 0 24 24"><path d="M4 4 13 13"/><path d="m7 17-3-3"/><path d="M20 4 11 13"/><path d="m17 17 3-3"/><path d="m4 20 3-3M20 20l-3-3"/></symbol>
+    <symbol id="i-scepter" viewBox="0 0 24 24"><path d="M4 21 14 9"/><circle cx="17" cy="6.5" r="3.2"/><path d="M13.5 4.4c1.6-2 5.4-2 7 0"/></symbol>
+    <symbol id="i-greatsword" viewBox="0 0 24 24"><path d="M4 20 16 4l4-1-1 4L7 21z"/><path d="m6 14 4 4"/><path d="M3 21l3-3"/></symbol>
+    <symbol id="i-armor" viewBox="0 0 24 24"><path d="M7 4 4 6l1 5 2-1v8h10v-8l2 1 1-5-3-2-3 2-3-2z"/><path d="M9 12h6"/></symbol>
+    <symbol id="i-robe" viewBox="0 0 24 24"><path d="M9 4 6 7l-2 13h16L18 7l-3-3-3 2z"/><path d="M12 6v14"/><path d="M9 13h6"/></symbol>
+    <symbol id="i-chainmail" viewBox="0 0 24 24"><path d="M7 4 4 6l1 5 2-1v8h10v-8l2 1 1-5-3-2-3 2-3-2z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/><circle cx="12" cy="16" r="1"/></symbol>
+    <symbol id="i-cloak" viewBox="0 0 24 24"><path d="M12 3c-4 0-6 4-6 8l-2 9c3 1 5-1 8-1s5 2 8 1l-2-9c0-4-2-8-6-8Z"/><path d="M9 10c1.5 1.5 4.5 1.5 6 0"/></symbol>
+    <symbol id="i-plate" viewBox="0 0 24 24"><path d="M7 4 4 7l2 4v6l6 3 6-3v-6l2-4-3-3-3 2-2-2-2 2z"/><path d="M9 12h6M12 9v7"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="15" r="6"/><path d="m9 5 3-2 3 2-3 4z"/></symbol>
+    <symbol id="i-charm" viewBox="0 0 24 24"><path d="M8 3 12 7l4-4"/><circle cx="12" cy="14" r="6"/><path d="M12 11v6M10 13h4"/></symbol>
+    <symbol id="i-orb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m13 6-4 7h4l-2 5 5-8h-4z"/></symbol>
+  </svg>
+
+  <canvas id="gameCanvas" aria-label="地牢游戏画面"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="is-hidden">
+    <div class="hud-left">
+      <div class="vitals glass">
+        <div id="heroBadge" class="hero-badge"><svg><use id="heroBadgeIcon" href="#i-sword"/></svg></div>
+        <div class="vitals-main">
+          <div class="bar-row">
+            <span class="bar-tag hp-tag">HP</span>
+            <div class="bar hp-bar"><i id="hpFill"></i><span id="hpText">100 / 100</span></div>
+          </div>
+          <div class="bar-row">
+            <span id="levelBadge" class="level-badge">Lv.1</span>
+            <div class="bar xp-bar"><i id="xpFill"></i></div>
+            <span id="xpText" class="bar-num">0 / 12</span>
+          </div>
+        </div>
+      </div>
+      <div id="hudGear" class="hud-gear glass" aria-label="已装备外观"></div>
+      <div id="hintBar" class="hint-bar glass">
+        <span><kbd>WASD</kbd> 移动</span>
+        <span><kbd>鼠标</kbd> 瞄准 / <kbd>左键</kbd> 攻击</span>
+        <span><kbd>空格</kbd> 技能</span>
+        <span><kbd>Tab</kbd> 属性与装备</span>
+        <span><kbd>I</kbd> 背包</span>
+        <span><kbd>P</kbd> 暂停</span>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div class="floor-chip glass">
+        <span id="floorLabel">第 1 层 · 苔藓地窖</span>
+        <span class="chip-sep"></span>
+        <span id="runeText">魂印 0 / 3</span>
+        <span id="runePips" class="rune-pips"></span>
+        <span class="chip-sep"></span>
+        <span id="timeText">00:00</span>
+      </div>
+      <div id="objectiveText" class="objective">寻找并激活所有魂印，开启传送门</div>
+      <div id="bossBar" class="boss-bar glass is-hidden">
+        <div class="boss-head"><span id="bossName">首领</span><span id="bossHpText">100%</span></div>
+        <div class="bar boss-hp"><i id="bossFill"></i></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="stat-chip glass"><small>金币</small><b id="goldText">0</b></div>
+      <div class="stat-chip glass key-chip"><small>钥匙</small><b id="keyText">0</b></div>
+      <div class="stat-chip glass"><small>击杀</small><b id="killsText">0</b></div>
+      <button id="equipBtn" class="icon-btn glass" type="button" title="属性与装备 (Tab / I)" aria-label="属性与装备"><svg><use href="#i-bag"/></svg></button>
+      <button id="pauseBtn" class="icon-btn glass" type="button" title="暂停 (P)" aria-label="暂停"><svg><use href="#i-pause"/></svg></button>
+      <button id="soundBtn" class="icon-btn glass" type="button" title="声音 (M)" aria-label="关闭声音" aria-pressed="true"><svg><use id="soundIcon" href="#i-volume"/></svg></button>
+    </div>
+
+    <button id="skillBtn" class="skill-btn" type="button" title="英雄技能 (空格 / 右键)" aria-label="释放英雄技能">
+      <span class="skill-ring"></span>
+      <svg class="skill-icon"><use id="skillIcon" href="#i-sword"/></svg>
+      <span id="skillName" class="skill-name">旋风斩</span>
+      <span id="skillCd" class="skill-cd"></span>
+      <kbd id="skillKey" class="skill-key">空格</kbd>
+    </button>
+
+    <div id="touchControls" aria-hidden="true">
+      <div id="joystick" class="joystick"><div id="joystickKnob" class="joystick-knob"></div></div>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="banner" class="banner">
+    <div id="bannerTitle" class="banner-title"></div>
+    <div id="bannerSub" class="banner-sub"></div>
+  </div>
+
+  <!-- ================= 主菜单 ================= -->
+  <div id="menu" class="menu">
+    <div id="menuLeft" class="menu-left">
+      <div class="logo-row">
+        <div class="logo-mark"><svg><use href="#i-skull"/></svg></div>
+        <div class="logo-text">
+          <h1 class="game-title">地牢之魂<span class="title-dot">：</span><em>回响</em></h1>
+          <div class="game-sub">DUNGEON SOULS · ECHO <span class="fan-tag">同人复刻</span></div>
+        </div>
+      </div>
+      <p class="tagline">深入程序生成的随机地牢，开宝箱、攒金币、在流浪商人处购置装备，<br>激活魂印开启传送门，每三层迎战全新首领。每一次踏入，都是全新的冒险。</p>
+
+      <div class="section-head"><span>选择英雄</span><i></i></div>
+      <div id="heroCards" class="hero-cards"></div>
+      <div id="heroDetail" class="hero-detail glass"></div>
+
+      <div class="menu-actions">
+        <button id="startBtn" class="btn btn-primary btn-big" type="button"><svg><use href="#i-play"/></svg><span>踏入地牢</span><kbd>Enter</kbd></button>
+        <button id="howBtn" class="btn btn-ghost" type="button" aria-expanded="false">操作说明</button>
+      </div>
+      <div class="menu-actions menu-actions-sub">
+        <button id="newGameBtn" class="btn btn-ghost" type="button"><svg><use href="#i-restart"/></svg><span>新开始游戏</span></button>
+        <button id="backupBtn" class="btn btn-ghost" type="button"><svg><use href="#i-save"/></svg><span>存档备份</span></button>
+      </div>
+
+      <div id="howPanel" class="how-panel glass is-hidden">
+        <div class="how-grid">
+          <div><kbd>WASD</kbd> / <kbd>方向键</kbd><span>移动</span></div>
+          <div><kbd>鼠标</kbd><span>瞄准</span></div>
+          <div><kbd>左键</kbd> / <kbd>J</kbd><span>攻击（可按住）</span></div>
+          <div><kbd>空格</kbd> / <kbd>右键</kbd><span>英雄技能</span></div>
+          <div><kbd>Tab</kbd> / <kbd>I</kbd> / <kbd>B</kbd><span>属性与装备</span></div>
+          <div><kbd>P</kbd> / <kbd>Esc</kbd><span>暂停</span></div>
+          <div><kbd>M</kbd><span>静音开关</span></div>
+          <div><kbd>Enter</kbd><span>开始 / 再战</span></div>
+          <div><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd><span>向商人购买装备</span></div>
+        </div>
+        <p class="how-goal"><b>目标：</b>站在魂印上引导片刻将其激活；每激活一枚魂印都会在周围召唤一圈敌人。集齐本层全部魂印后传送门开启，走进传送门前往下一层。每 3 层是首领关卡：击败首领才能开启传送门。升级会自动提升生命与伤害，无需选择强化——普通木箱有 5% 概率掉落装备，掉落的装备会出现在地面并自动拾取；每层保底有一个需要钥匙开启的银宝箱，较低概率出现一个同样需要钥匙开启的金宝箱；普通宝箱有较低概率爆出钥匙。流浪商人一次只出售 3 件装备，装备与价格直接展示在他下方的地面上，靠近后按 1 / 2 / 3 键购买，买下任意一件后商人就会消失。已装备的武器、护甲与饰品会直接显示在角色身上。近战英雄挥砍与范围技能可以击落敌人的飞行物。主菜单可新开始游戏（重置进度）或备份/恢复存档。活得越深，带回的魂晶越多。</p>
+        <p class="how-goal mobile-only"><b>触屏：</b>左下角摇杆移动，自动瞄准并攻击最近的敌人，右下角按钮释放技能，顶部背包按钮可穿戴与出售装备。</p>
+      </div>
+
+      <div class="records">
+        <div><small>最深层数</small><b id="bestFloorText">—</b></div>
+        <div><small>单局最多击杀</small><b id="bestKillsText">—</b></div>
+        <div><small>累计击杀</small><b id="totalKillsText">0</b></div>
+        <div><small>探索次数</small><b id="runsText">0</b></div>
+        <div><small>魂晶</small><b id="crystalsMenu">0</b></div>
+      </div>
+      <div class="menu-foot">非官方同人复刻 · 玩法致敬 Dungeon Souls · 全部美术与音效均为原创程序生成 · 无需联网</div>
+    </div>
+  </div>
+
+  <!-- ================= 新开始游戏确认 ================= -->
+  <div id="newGameModal" class="overlay is-hidden" role="dialog" aria-modal="true" aria-label="新开始游戏">
+    <div class="modal-card confirm-card glass">
+      <div class="modal-eyebrow">NEW GAME</div>
+      <h2 class="modal-title">新开始游戏</h2>
+      <p class="modal-sub">新开始游戏会清空当前进度：魂晶、已解锁英雄与历史纪录都会重置。你可以选择先备份当前存档，再开始全新的冒险。</p>
+      <div id="ngBackupNote" class="backup-note"></div>
+      <div class="modal-actions">
+        <button id="ngBackupBtn" class="btn btn-primary" type="button"><svg><use href="#i-save"/></svg><span>备份并新开始</span></button>
+        <button id="ngDirectBtn" class="btn btn-ghost" type="button"><svg><use href="#i-restart"/></svg><span>直接新开始</span></button>
+        <button id="ngCancelBtn" class="btn btn-ghost" type="button"><span>取消</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 存档备份 ================= -->
+  <div id="backupPanel" class="overlay is-hidden" role="dialog" aria-modal="true" aria-label="存档备份">
+    <div class="modal-card confirm-card glass">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">SAVE BACKUP</div>
+          <h2 class="modal-title">存档备份</h2>
+        </div>
+      </div>
+      <p class="modal-sub">备份会记录当前的魂晶、已解锁英雄、当前所选英雄与最佳纪录，保存在浏览器本地。之后可以随时恢复这份备份。</p>
+      <div id="backupStatus" class="backup-note"></div>
+      <div class="modal-actions">
+        <button id="backupCreateBtn" class="btn btn-primary" type="button"><svg><use href="#i-save"/></svg><span>备份当前存档</span></button>
+        <button id="backupRestoreBtn" class="btn btn-gold" type="button"><svg><use href="#i-restart"/></svg><span>恢复上次备份</span></button>
+        <button id="backupCloseBtn" class="btn btn-ghost" type="button"><span>关闭</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 背包与装备 ================= -->
+  <div id="inventory" class="overlay is-hidden" role="dialog" aria-modal="true" aria-label="属性与装备">
+    <div class="modal-card inv-card glass">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">CHARACTER · TAB</div>
+          <h2 class="modal-title">当前属性与装备</h2>
+        </div>
+        <div class="shop-balance"><svg><use href="#i-coin"/></svg><b id="invGold">0</b><small>金币</small></div>
+      </div>
+      <p class="modal-sub">按 <kbd>Tab</kbd> 随时查看当前属性与装备。点击背包中的装备即可穿戴；出售闲置装备可换取金币。装备栏分为武器、护甲与饰品，替换下来的装备会放回背包。</p>
+      <div class="build-label">当前属性</div>
+      <div id="invStats" class="inv-stats"></div>
+      <div class="inv-layout">
+        <div class="inv-col">
+          <div class="build-label">已装备</div>
+          <div id="invSlots" class="inv-slots"></div>
+        </div>
+        <div class="inv-col">
+          <div class="build-label">背包 <span id="invBagCount" class="inv-count"></span></div>
+          <div id="invBag" class="inv-bag-list"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="invCloseBtn" class="btn btn-primary" type="button"><svg><use href="#i-play"/></svg><span>继续探索</span><kbd>Tab</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 暂停 ================= -->
+  <div id="pause" class="overlay is-hidden" role="dialog" aria-modal="true" aria-label="暂停">
+    <div class="modal-card pause-card glass">
+      <div class="modal-eyebrow">PAUSED</div>
+      <h2 class="modal-title">暂停</h2>
+      <div class="pause-stats">
+        <div><small>层数</small><b id="pauseFloor">第 1 层</b></div>
+        <div><small>存活时间</small><b id="pauseTime">00:00</b></div>
+        <div><small>击杀</small><b id="pauseKills">0</b></div>
+        <div><small>等级</small><b id="pauseLevel">Lv.1</b></div>
+      </div>
+      <div class="build-label">本局装备</div>
+      <div id="pauseBuild" class="build-list"></div>
+      <div class="modal-actions">
+        <button id="resumeBtn" class="btn btn-primary" type="button"><svg><use href="#i-play"/></svg><span>继续探索</span><kbd>Esc</kbd></button>
+        <button id="pauseRestartBtn" class="btn btn-ghost" type="button"><svg><use href="#i-restart"/></svg><span>重新开始</span><kbd>R</kbd></button>
+        <button id="pauseHomeBtn" class="btn btn-ghost" type="button"><svg><use href="#i-home"/></svg><span>返回首页</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 结算 ================= -->
+  <div id="gameover" class="overlay is-hidden" role="dialog" aria-modal="true" aria-label="探索结算">
+    <div class="modal-card over-card glass">
+      <div class="modal-eyebrow">RUN COMPLETE</div>
+      <h2 id="goTitle" class="modal-title">魂归地牢</h2>
+      <p id="goSub" class="modal-sub">你的灵魂留在了第 1 层。</p>
+      <div id="goNew" class="new-record is-hidden">新纪录 · 最深层数</div>
+      <div class="over-stats">
+        <div><small>抵达层数</small><b id="goFloor">第 1 层</b></div>
+        <div><small>存活时间</small><b id="goTime">00:00</b></div>
+        <div><small>击杀怪物</small><b id="goKills">0</b></div>
+        <div><small>最终等级</small><b id="goLevel">Lv.1</b></div>
+        <div><small>收集金币</small><b id="goGold">0</b></div>
+        <div class="earn"><small>获得魂晶</small><b id="goCrystals">+0</b></div>
+      </div>
+      <div class="build-label">本局装备</div>
+      <div id="goBuild" class="build-list"></div>
+      <div class="modal-actions">
+        <button id="retryBtn" class="btn btn-primary" type="button"><svg><use href="#i-restart"/></svg><span>再入地牢</span><kbd>Enter</kbd></button>
+        <button id="homeBtn" class="btn btn-ghost" type="button"><svg><use href="#i-home"/></svg><span>返回首页</span><kbd>Esc</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js?v=20261217-6" defer></script>
+  <script src="js/audio.js?v=20261217-6" defer></script>
+  <script src="js/game.js?v=20261217-6" defer></script>
+</body>
+</html>
