@@ -12,7 +12,7 @@
   const THROTTLE = {
     hit: 45, crit: 60, kill: 55, orb: 55, hurt: 120, break: 60, enemyShoot: 70, spawn: 90,
     step: 300, click: 40, card: 40, heal: 150, slash: 45, bow: 50, magic: 60, explode: 80,
-    deflect: 60, coin: 50, buy: 80, equip: 60, bossRoar: 400, bossSlam: 160, bossDie: 300, key: 80, locked: 200
+    deflect: 60, coin: 50, buy: 80, equip: 60, bossRoar: 400, bossSlam: 160, bossDie: 300, key: 80, locked: 200, trap: 90
   };
 
   function ensure() {
@@ -132,6 +132,7 @@
     locked: function () { tone({ f0: 220, f1: 150, type: 'square', dur: 0.12, vol: 0.08 }); noise({ dur: 0.08, vol: 0.1, f0: 700, f1: 300, q: 2 }); },
     equip: function () { noise({ dur: 0.09, vol: 0.14, f0: 1700, f1: 500, q: 1.3 }); tone({ f0: 330, f1: 494, type: 'triangle', dur: 0.1, vol: 0.1 }); },
     break: function () { noise({ dur: 0.1, vol: 0.18, f0: 700, f1: 220, q: 0.9 }); },
+    trap: function () { noise({ dur: 0.16, vol: 0.16, f0: 620, f1: 180, q: 1.1 }); tone({ f0: 190, f1: 88, type: 'sawtooth', dur: 0.13, vol: 0.1 }); },
     enemyShoot: function () { tone({ f0: 300, f1: 170, type: 'square', dur: 0.09, vol: 0.07 }); },
     spawn: function () { noise({ dur: 0.22, vol: 0.12, f0: 200, f1: 900, q: 1.5 }); },
     explode: function () { noise({ dur: 0.38, vol: 0.3, f0: 700, f1: 90, q: 0.6 }); tone({ f0: 130, f1: 42, type: 'sine', dur: 0.36, vol: 0.24 }); },

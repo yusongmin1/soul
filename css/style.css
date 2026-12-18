@@ -262,6 +262,30 @@ body.show-touch .mobile-only { display: block; }
 .skill-btn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--cd) * 100%); background: rgba(4, 3, 12, .62); pointer-events: none; transition: height .08s linear; }
 .skill-icon { width: 27px; height: 27px; color: var(--gold-2); z-index: 1; }
 .skill-name { font-size: 10px; font-weight: 800; color: #f3ecdf; letter-spacing: .04em; z-index: 1; }
+.skill-slot-tag { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--muted); z-index: 1; white-space: nowrap; }
+.skill-switch-btn {
+  display: none; position: fixed; right: 120px; bottom: 42px; width: 58px; height: 58px; padding: 0;
+  flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 16px; border: 1px solid rgba(155, 123, 255, .5);
+  background: linear-gradient(160deg, rgba(46, 36, 74, .92), rgba(18, 14, 32, .92));
+  color: #d9ccff; font-size: 9px; font-weight: 800; letter-spacing: .06em;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .45); z-index: 6; touch-action: none;
+}
+.skill-switch-btn svg { width: 19px; height: 19px; }
+.skill-switch-btn:active { transform: scale(.94); }
+.interact-btn {
+  display: none; position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%);
+  align-items: center; gap: 6px; padding: 10px 16px; border-radius: 999px;
+  border: 1px solid rgba(242, 196, 107, .65); background: rgba(24, 18, 44, .94);
+  color: var(--gold-2); font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .5); z-index: 8; touch-action: none;
+}
+.interact-btn svg { width: 16px; height: 16px; }
+.interact-btn:active { transform: translateX(-50%) scale(.95); }
+body.show-touch .interact-btn:not(.is-hidden) { display: inline-flex; }
+body.show-touch .skill-switch-btn { display: flex; }
+body.show-touch #hintBar { display: none; }
+.skill-btn.is-cooling .skill-icon, .skill-btn.is-cooling .skill-name, .skill-btn.is-cooling .skill-slot-tag { opacity: .55; }
 .skill-cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .9); z-index: 2; pointer-events: none; }
 .skill-key { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 3; background: #1c1633; height: 19px; font-size: 10px; }
 .skill-btn.is-ready .skill-key { border-color: rgba(242, 196, 107, .6); color: var(--gold-2); }
@@ -671,4 +695,11 @@ body.show-touch .skill-key { display: none; }
   .joint, .joystick { width: 96px; height: 96px; }
   .joystick-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
   body.show-touch .skill-btn { width: 74px; height: 74px; bottom: 24px; }
+}
+
+/* 竖屏触屏：顶部右侧状态列较高，将楼层条与提示下移，避免与“击杀 / 暂停”重叠 */
+@media (max-width: 640px) and (orientation: portrait) {
+  body.show-touch .hud-center { top: 148px; }
+  body.show-touch #toasts { top: 202px; }
+  body.show-touch .banner { top: 36%; }
 }

@@ -208,7 +208,7 @@
     heroBadge: $('heroBadge'), heroBadgeIcon: $('heroBadgeIcon'),
     floorLabel: $('floorLabel'), runeText: $('runeText'), runePips: $('runePips'), timeText: $('timeText'), objectiveText: $('objectiveText'),
     goldText: $('goldText'), killsText: $('killsText'), keyText: $('keyText'), hudGear: $('hudGear'), equipBtn: $('equipBtn'), pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'), soundIcon: $('soundIcon'),
-    skillBtn: $('skillBtn'), skillIcon: $('skillIcon'), skillName: $('skillName'), skillCd: $('skillCd'), skillKey: $('skillKey'),
+    skillBtn: $('skillBtn'), skillIcon: $('skillIcon'), skillName: $('skillName'), skillCd: $('skillCd'), skillKey: $('skillKey'), skillSlotTag: $('skillSlotTag'), skillSwitchBtn: $('skillSwitchBtn'), interactBtn: $('interactBtn'),
     toasts: $('toasts'), banner: $('banner'), bannerTitle: $('bannerTitle'), bannerSub: $('bannerSub'),
     heroCards: $('heroCards'), heroDetail: $('heroDetail'), startBtn: $('startBtn'), crystalsMenu: $('crystalsMenu'), howBtn: $('howBtn'), howPanel: $('howPanel'),
     bestFloorText: $('bestFloorText'), bestKillsText: $('bestKillsText'), totalKillsText: $('totalKillsText'), runsText: $('runsText'),
@@ -502,7 +502,7 @@
     add('金币', String(run.gold), 'is-gold');
     add('钥匙', String(run.keys || 0), 'is-gold');
     const heroLine = '<div class="inv-hero-line"><span class="sr-icon r-common"><svg><use href="#' + (HERO_ICON[h.id] || 'i-sword') + '"/></svg></span>' +
-      '<div><b>' + esc(h.name || '英雄') + ' · ' + esc(h.title || '') + '</b><small>技能：' + esc(h.skill ? h.skill.name : '—') + ' · 第 ' + (run.floor || 1) + ' 层 · 击杀 ' + (run.kills || 0) + '</small></div></div>';
+      '<div><b>' + esc(h.name || '英雄') + ' · ' + esc(h.title || '') + '</b><small>主技能：' + esc(h.skill ? h.skill.name : '—') + ' · 第二技能：' + esc(h.skill2 ? h.skill2.name : '—') + ' · 第 ' + (run.floor || 1) + ' 层 · 击杀 ' + (run.kills || 0) + '</small></div></div>';
     els.invStats.innerHTML = heroLine + '<div class="inv-stat-grid">' + tiles.join('') + '</div>';
   }
 
@@ -647,122 +647,228 @@
     return { x: x, y: y };
   }
 
-  // 添加机关系统
-  function spawnTrap(x, y, type, direction) {
+  // ============================================================
+  // 机关系统：间歇地刺 / 针刺发射器 / 毒液喷射器（可被击毁）
+  // ============================================================
+  function trapDirectionAngle(dir) {
+    // 8 个方向：0 = 右，顺时针每 45° 一个方向（正交 4 向 + 斜向 4 向）
+    return ((dir % 8) + 8) % 8 * (TAU / 8);
+  }
+  function createTrap(x, y, type, direction) {
+    const dir = ((direction === undefined ? randi(0, 7) : direction) % 8 + 8) % 8;
     const trap = {
-      x: x,
-      y: y,
-      type: type, // 'spike', 'needle', 'poison'
-      direction: direction || 0, // 0-7 方向（0为上，顺时针）
-      active: true,
-      hitFlash: 0,
-      damage: type === 'spike' ? 15 : type === 'needle' ? 12 : 18,
-      size: type === 'spike' ? 16 : type === 'needle' ? 12 : 20,
-      life: 0,
-      maxLife: 30
+      x: x, y: y, type: type || 'spike', dir: dir,
+      active: true, dead: false, hitFlash: 0,
+      phase: 'idle', timer: rand(0.35, 1.9),
+      anim: 0, fireFlash: 0,
+      size: type === 'spike' ? 20 : type === 'poison' ? 18 : 15,
+      hp: type === 'spike' ? 46 : type === 'poison' ? 40 : 30,
+      maxHp: type === 'spike' ? 46 : type === 'poison' ? 40 : 30,
+      damage: type === 'spike' ? 15 : type === 'poison' ? 13 : 12,
+      color: type === 'spike' ? '#c98a52' : type === 'poison' ? '#8fd15a' : '#b9c6de'
     };
-    
-    // 根据类型设置不同属性
-    if (type === 'spike') {
-      trap.color = '#8a4d2c';
-      trap.damage = 15;
-    } else if (type === 'needle') {
-      trap.color = '#9e7b53';
-      trap.damage = 12;
-    } else if (type === 'poison') {
-      trap.color = '#6b8a4d';
-      trap.damage = 18;
-    }
-    
+    return trap;
+  }
+  function spawnTrap(x, y, type, direction) {
+    const trap = createTrap(x, y, type, direction);
     traps.push(trap);
     return trap;
   }
-
-  function updateTraps(dt) {
+  function fireTrap(t) {
+    const ang = trapDirectionAngle(t.dir);
+    if (t.type === 'needle') {
+      const ox = t.x + Math.cos(ang) * (t.size + 4), oy = t.y + Math.sin(ang) * (t.size + 4);
+      addEnemyProjectile(ox, oy, ang, 320, t.damage, { type: 'arrow', life: 3.0, r: 5 });
+      t.fireFlash = 0.18;
+      sfx('enemyShoot');
+      burstParticles(ox, oy, 5, '#e6edf8', 120, { angle: ang, spread: 0.35, size: 2.2, glow: true, lifeMult: 0.6 });
+    } else if (t.type === 'poison') {
+      const ox = t.x + Math.cos(ang) * (t.size + 4), oy = t.y + Math.sin(ang) * (t.size + 4);
+      for (let k = -1; k <= 1; k++) {
+        addEnemyProjectile(ox, oy, ang + k * 0.24, 215, t.damage, { type: 'poison', life: 2.1, r: 7 });
+      }
+      t.fireFlash = 0.26;
+      sfx('trap');
+      burstParticles(ox, oy, 10, '#8fd15a', 150, { angle: ang, spread: 0.42, size: 3, glow: true, lifeMult: 0.9 });
+    }
+  }
+  function destroyTrap(t) {
+    if (!t || !t.active) return;
+    t.active = false; t.dead = true;
+    burstParticles(t.x, t.y - 2, 16, t.color, 190, { size: 3, glow: true });
+    burstParticles(t.x, t.y - 2, 8, '#6b6f7a', 130, { size: 2.5 });
+    shockwave(t.x, t.y, 4, 34, t.color, 0.3, 2);
+    sfx('break');
+    floatText('机关已摧毁', t.x, t.y - 26, '#ffe2a1', 10);
+  }
+  function damageTrap(t, dmg) {
+    if (!t || !t.active) return;
+    t.hp -= Math.max(1, dmg);
+    t.hitFlash = 0.14;
+    if (traps.indexOf(t) < 0) return;
+    if (t.hp <= 0) destroyTrap(t);
+  }
+  function damageTrapsInRadius(x, y, radius, dmg) {
     for (let i = 0; i < traps.length; i++) {
       const t = traps[i];
       if (!t.active) continue;
-      
-      // 更新闪烁效果
+      if (dist(x, y, t.x, t.y) <= radius + t.size) damageTrap(t, dmg);
+    }
+  }
+  function updateTraps(dt) {
+    if (!map || !player) return;
+    const p = player;
+    for (let i = 0; i < traps.length; i++) {
+      const t = traps[i];
+      if (!t.active) continue;
       if (t.hitFlash > 0) t.hitFlash -= dt;
-      
-      // 检查玩家是否踩到陷阱
-      if (player && !player.dead && dist(player.x, player.y, t.x, t.y) < t.size + player.r) {
-        hurtPlayer(t.damage, t.x, t.y);
-        t.hitFlash = 0.2;
-        sfx('trap');
+      if (t.fireFlash > 0) t.fireFlash -= dt;
+      if (t.anim > 0) t.anim = Math.max(0, t.anim - dt);
+      const isSpike = t.type === 'spike';
+      t.timer -= dt;
+      if (t.timer <= 0) {
+        if (t.phase === 'idle') {
+          t.phase = 'warn';
+          t.timer = isSpike ? 0.5 : 0.42;
+        } else if (t.phase === 'warn') {
+          t.phase = 'fire';
+          t.timer = isSpike ? 0.65 : 0.18;
+          if (isSpike) {
+            t.anim = 0.12;
+            if (dist(p.x, p.y, t.x, t.y) < 340) sfx('trap');
+            for (let k = 0; k < 4; k++) addParticle(t.x + rand(-t.size, t.size), t.y + rand(-t.size * 0.6, t.size * 0.6), rand(-12, 12), -rand(30, 70), 0.35, 2.2, t.color, { drag: 2.4 });
+          } else {
+            // 只有玩家在射程内且可见时机关才发射，避免全图弹幕堆积
+            const d = dist(p.x, p.y, t.x, t.y);
+            const maxD = t.type === 'poison' ? 430 : 540;
+            if (!p.dead && d < maxD && hasLOS(t.x, t.y, p.x, p.y)) fireTrap(t);
+            else { t.phase = 'idle'; t.timer = rand(0.5, 1.1); }
+          }
+        } else {
+          t.phase = 'idle';
+          t.timer = isSpike ? rand(1.35, 1.8) : t.type === 'poison' ? rand(1.55, 2.15) : rand(1.1, 1.6);
+        }
+      }
+      // 间歇地刺：仅在大刺伸出时伤害踩在上面的玩家
+      if (isSpike && t.phase === 'fire' && !p.dead) {
+        if (dist(p.x, p.y, t.x, t.y) < t.size + p.r * 0.45 && p.invuln <= 0) {
+          hurtPlayer(t.damage, t.x, t.y);
+          if (state !== 'playing') return;
+        }
       }
     }
   }
-
-  function breakTrap(x, y) {
+  function breakTrap(x, y, radius) {
+    const r = radius || 26;
+    let hit = false;
     for (let i = 0; i < traps.length; i++) {
       const t = traps[i];
       if (!t.active) continue;
-      if (dist(x, y, t.x, t.y) < t.size + 8) {
-        t.active = false;
-        burstParticles(t.x, t.y, 12, t.color, 150, { size: 3, glow: true });
-        sfx('break');
-        return true;
+      if (dist(x, y, t.x, t.y) < t.size + r) { destroyTrap(t); hit = true; }
+    }
+    return hit;
+  }
+  function drawTrap(g, t, time) {
+    if (!t) return;
+    g.save(); g.translate(t.x, t.y);
+    const ang = trapDirectionAngle(t.dir);
+    const warn = t.phase === 'warn';
+    const fire = t.phase === 'fire';
+    const pulse = 0.5 + 0.5 * Math.sin(time * 22);
+    if (!t.active) {
+      // 被摧毁后的残骸
+      g.fillStyle = 'rgba(30,26,38,.85)';
+      g.beginPath(); g.ellipse(0, 2, t.size * 0.9, t.size * 0.55, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(120,110,130,.55)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-8, -4); g.lineTo(6, 5); g.moveTo(7, -5); g.lineTo(-5, 4); g.stroke();
+      g.restore(); return;
+    }
+    const flash = t.hitFlash > 0;
+    if (t.type === 'spike') {
+      // 金属底座
+      g.fillStyle = flash ? '#ffffff' : '#3a3344';
+      g.beginPath(); g.ellipse(0, 4, t.size, t.size * 0.62, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(201,138,82,.55)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(0, 4, t.size - 2, t.size * 0.58, 0, 0, TAU); g.stroke();
+      // 孔洞
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+        g.fillStyle = 'rgba(8,6,12,.7)';
+        g.beginPath(); g.arc((i - 1) * 9, 4 + (j - 0.5) * 7, 2.2, 0, TAU); g.fill();
+      }
+      let ext = 0;
+      if (fire) ext = 1;
+      else if (warn) ext = 0.12 + pulse * 0.12;
+      if (ext > 0.01) {
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+          const bx = (i - 1) * 9, by = 4 + (j - 0.5) * 7;
+          const h = 15 * ext;
+          g.fillStyle = flash ? '#ffffff' : (fire ? '#f2e6d8' : '#c98a52');
+          g.beginPath(); g.moveTo(bx - 3, by); g.lineTo(bx, by - h); g.lineTo(bx + 3, by); g.closePath(); g.fill();
+          g.fillStyle = 'rgba(255,255,255,.45)';
+          g.beginPath(); g.moveTo(bx - 1, by); g.lineTo(bx, by - h); g.lineTo(bx + 0.5, by); g.closePath(); g.fill();
+        }
+      }
+      if (warn) {
+        g.strokeStyle = 'rgba(255,170,90,' + (0.45 + pulse * 0.45) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(0, 4, t.size + 2, t.size * 0.64, 0, 0, TAU); g.stroke();
+      }
+    } else if (t.type === 'needle') {
+      // 八角底座 + 朝向玩家的方向指示
+      g.fillStyle = flash ? '#ffffff' : '#2c3446';
+      g.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + Math.PI / 8; const r = t.size; if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r); else g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(185,198,222,.7)'; g.lineWidth = 1.6; g.stroke();
+      g.rotate(ang);
+      g.fillStyle = flash ? '#ffffff' : '#7f8fa8';
+      g.fillRect(2, -5, t.size + 4, 10);
+      g.fillStyle = '#1a1f2b'; g.fillRect(t.size + 1, -3, 4, 6);
+      if (warn || fire) {
+        g.fillStyle = fire ? '#fff5d6' : 'rgba(255,220,150,' + (0.35 + pulse * 0.65) + ')';
+        g.beginPath(); g.moveTo(t.size + 6, -7); g.lineTo(t.size + 6 + (fire ? 15 : 7 + pulse * 4), 0); g.lineTo(t.size + 6, 7); g.closePath(); g.fill();
+      }
+      g.rotate(-ang);
+      if (warn) {
+        g.strokeStyle = 'rgba(255,220,150,' + (0.35 + pulse * 0.5) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang) * (t.size + 26), Math.sin(ang) * (t.size + 26)); g.stroke();
+      }
+    } else {
+      // 毒液喷射器：绿色储液罐 + 喷嘴
+      g.fillStyle = flash ? '#ffffff' : '#26322a';
+      g.beginPath(); g.arc(0, 0, t.size, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(143,209,90,.7)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, t.size - 2, 0, TAU); g.stroke();
+      g.fillStyle = '#4e7a34'; g.beginPath(); g.arc(-2, -2, t.size * 0.52, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(190,255,150,' + (0.45 + (warn || fire ? pulse * 0.4 : 0)) + ')';
+      g.beginPath(); g.arc(-4, -5, t.size * 0.22, 0, TAU); g.fill();
+      g.rotate(ang);
+      g.fillStyle = flash ? '#ffffff' : '#5f6f62';
+      g.fillRect(4, -4, t.size + 3, 8);
+      g.fillStyle = '#1d2a1f'; g.fillRect(t.size + 3, -5, 4, 10);
+      if (warn || fire) {
+        const r = (fire ? 14 : 6 + pulse * 5);
+        g.fillStyle = 'rgba(143,209,90,' + (fire ? 0.75 : 0.3 + pulse * 0.35) + ')';
+        g.beginPath(); g.arc(t.size + 8 + r * 0.4, 0, r * 0.6, 0, TAU); g.fill();
+      }
+      g.rotate(-ang);
+      if (warn) {
+        g.strokeStyle = 'rgba(143,209,90,' + (0.35 + pulse * 0.45) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang) * (t.size + 26), Math.sin(ang) * (t.size + 26)); g.stroke();
       }
     }
-    return false;
+    // 受损时显示小血条
+    if (t.hp < t.maxHp) {
+      const w = t.size * 2.2, frac = clamp(t.hp / t.maxHp, 0, 1);
+      g.fillStyle = 'rgba(8,6,14,.75)'; g.fillRect(-w / 2, -t.size - 16, w, 5);
+      g.fillStyle = '#ff9a6b'; g.fillRect(-w / 2 + 1, -t.size - 15, (w - 2) * frac, 3);
+    }
+    g.restore();
   }
 
   function isBossFloor(floor) { return floor > 0 && floor % BOSS_INTERVAL === 0; }
   function bossTypeForFloor(floor) {
     const idx = Math.floor(floor / BOSS_INTERVAL) - 1;
     return BOSS_CYCLE[((idx % BOSS_CYCLE.length) + BOSS_CYCLE.length) % BOSS_CYCLE.length];
-  }
-
-  // 添加Boss战逻辑
-  function initBossFight() {
-    if (!map || !player || !run) return;
-    
-    // 如果当前是Boss关卡，创建Boss
-    if (isBossFloor(run.floor)) {
-      const bossType = bossTypeForFloor(run.floor);
-      spawnBoss(bossType, map.bossSpawn.x, map.bossSpawn.y);
-      
-      // 显示Boss战斗提示
-      showBanner('首领战开始', '击败「' + ENEMY_DEFS[bossType].name + '」以开启传送门', 'danger', 3000);
-    }
-  }
-
-  function checkBossDefeat() {
-    if (!run || !map || !run.boss) return;
-    
-    // 如果Boss被击败了
-    if (run.boss.dead) {
-      run.boss = null;
-      
-      // 开启传送门
-      map.portal.open = true;
-      map.portal.progress = 0;
-      
-      // 显示胜利提示
-      showBanner('首领已击败', '传送门已开启，继续前进吧！', 'cool', 2500);
-      
-      sfx('portalOpen');
-      shockwave(map.portal.x, map.portal.y, 10, 150, '#c9a6ff', 0.8, 5);
-      burstParticles(map.portal.x, map.portal.y, 28, '#c9a6ff', 220, { size: 3.5, glow: true, lifeMult: 1.3 });
-      
-      // 更新HUD
-      updateHud();
-    }
-  }
-
-  function handleBossSpawn() {
-    if (!map || !run) return;
-    
-    // 如果是Boss关卡且还没有Boss，生成Boss
-    if (isBossFloor(run.floor) && !run.boss) {
-      const bossType = bossTypeForFloor(run.floor);
-      spawnBoss(bossType, map.bossSpawn.x, map.bossSpawn.y);
-      
-      // 显示Boss战斗提示
-      showBanner('首领战开始', '击败「' + ENEMY_DEFS[bossType].name + '」以开启传送门', 'danger', 3000);
-    }
   }
 
   function generateMap(floor, demo) {
@@ -931,6 +1037,42 @@
         m.crates.push({ x: p.x, y: p.y, kind: Math.random() < 0.55 ? 'crate' : 'pot', dead: false, wob: rand(TAU) });
       }
     });
+    // 机关：间歇地刺 / 针刺发射器 / 毒液喷射器（4/8 方向）
+    m.traps = [];
+    if (!demo) {
+      const trapSpots = [];
+      const trapOk = (x, y, minGap) => {
+        if (circleHitsWall(x, y, 22)) return false;
+        if (dist(x, y, m.startPos.x, m.startPos.y) < 170) return false;
+        if (dist(x, y, m.portal.x, m.portal.y) < 96) return false;
+        if (dist(x, y, m.bossSpawn.x, m.bossSpawn.y) < 90) return false;
+        if (m.shop && dist(x, y, m.shop.x, m.shop.y) < 84) return false;
+        if (m.runes.some(rn => dist(x, y, rn.x, rn.y) < 80)) return false;
+        if (m.chests.some(c => dist(x, y, c.x, c.y) < 72)) return false;
+        if (m.crates.some(c => dist(x, y, c.x, c.y) < 46)) return false;
+        if (trapSpots.some(s => dist(x, y, s.x, s.y) < (minGap || 76))) return false;
+        return true;
+      };
+      const trapPool = floor >= 2 ? [['spike', 4], ['needle', 3], ['poison', 2.4]] : [['spike', 4.5], ['needle', 2.4]];
+      const trapTarget = Math.min(9, 2 + Math.floor(floor * 0.75));
+      const trapRooms = rooms.filter(r => r !== startRoom && !(bossFloor && r === exitRoom));
+      let tries = 0, placed = 0;
+      while (placed < trapTarget && tries < 120 && trapRooms.length) {
+        tries++;
+        const room = pick(trapRooms);
+        const pos = inRoomPos(room, 1.5);
+        if (!trapOk(pos.x, pos.y)) continue;
+        const type = weightedPick(trapPool, x => x[1])[0];
+        const dir = type === 'spike' ? 0 : randi(0, 7);
+        const tr = createTrap(pos.x, pos.y, type, dir);
+        // 让机关的初始节拍错开，避免同时触发
+        tr.timer = rand(0.35, 1.9) + placed * 0.07;
+        m.traps.push(tr);
+        trapSpots.push({ x: pos.x, y: pos.y });
+        placed++;
+      }
+    }
+
     if (!demo) buildMapCanvas(m);
     return m;
   }
@@ -1178,7 +1320,7 @@
     s.xpMult = 1;
     s.goldMult = 1 + sum('goldPct');
     s.skillCdMult = Math.max(0.35, 1 - sum('skillCdPct'));
-    s.skillCdMax = h.skill.cd * s.skillCdMult;
+    s.skillCdMax = Math.max(h.skill.cd, h.skill2 ? h.skill2.cd : 0) * s.skillCdMult;
     s.damageTakenMult = Math.max(0.35, 1 - sum('dmgRed'));
     s.lifesteal = sum('lifesteal');
     s.regen = sum('regen');
@@ -1543,15 +1685,13 @@
     run.runesTotal = map.runes.length; run.runesDone = 0; run.portalOpen = false; run.boss = null;
     run.spawnTimer = Math.max(5, 9 - floor * 0.3);
     enemies = []; projs = []; eprojs = []; hazards = []; pickups = []; particles = []; floatTexts = []; slashes = []; shockwaves = []; afterimages = []; runeBeams = [];
+    traps = map.traps ? map.traps.slice() : [];
     player.x = map.startPos.x; player.y = map.startPos.y;
     player.kx = player.ky = 0;
     if (!first) { healPlayer(player.maxHp * 0.15, true); player.invuln = Math.max(player.invuln, 1.0); }
     cam.x = camTarget.x = player.x; cam.y = camTarget.y = player.y;
     spawnInitialEnemies();
-    
-    // 处理Boss战斗
-    handleBossSpawn();
-    
+    // 首领关卡：每位首领只生成一次（金币 / 经验 / 装备奖励见 killEnemy）
     const th = map.theme;
     if (map.isBossFloor) {
       spawnBoss(map.bossType, map.bossSpawn.x, map.bossSpawn.y);
@@ -1567,14 +1707,7 @@
     const nf = run.floor + 1;
     sfx('portal');
     flashWhite = 0.6;
-    
-    // 如果下一层是Boss关卡，先初始化Boss战
-    if (isBossFloor(nf)) {
-      enterFloor(nf, false);
-      initBossFight();
-    } else {
-      enterFloor(nf, false);
-    }
+    enterFloor(nf, false);
   }
 
   function startRun() {
@@ -1589,6 +1722,7 @@
       hero: hero, x: 0, y: 0, r: 11, hp: 0, maxHp: 0, level: 1, xp: 0, xpNeed: 12,
       aim: 0, faceX: 1, moving: false, walkT: 0, attackAnim: 0, attackAnimMax: 0.2, fireCd: 0, skillCd: 0, invuln: 0.8, hitFlash: 0,
       buffSwift: 0, buffCry: 0, dead: false, kx: 0, ky: 0, stepT: 0, regenAcc: 0, skillFlash: 0, lastMoveX: 1, lastMoveY: 0,
+      skillSlot: 0, skillCdMax: 0,
       gear: { weapon: null, armor: null, trinket: null }, bag: []
     };
     stats = {};
@@ -1598,14 +1732,11 @@
     // 初始金币方便在找到第一位商人时就能买下一件普通装备
     run = { floor: 1, time: 0, kills: 0, souls: 0, soulsTotal: 0, runesDone: 0, runesTotal: 0, portalOpen: false, spawnTimer: 9, flowT: 0, gold: 25, goldEarned: 0, keys: 0, boss: null, bossKills: 0 };
     setUse(els.skillIcon, HERO_ICON[hero.id] || 'i-sword');
-    els.skillName.textContent = hero.skill.name;
+    refreshSkillUI();
     els.heroBadge.style.background = 'linear-gradient(145deg,' + hero.colors.cloth + ',' + hero.colors.body + ')';
     setUse(els.heroBadgeIcon, HERO_ICON[hero.id] || 'i-sword');
     setState('playing');
     enterFloor(1, true);
-    
-    // 初始化Boss战
-    initBossFight();
     sfx('portal');
   }
 
@@ -1726,6 +1857,13 @@
     }
     // 近战挥砍可以把扇形范围内的敌人飞行物击落
     deflectProjectilesArc(p.x, p.y, aim, range, arc);
+    // 近战攻击也能击毁扇形范围内的机关
+    for (let i = 0; i < traps.length; i++) {
+      const t = traps[i];
+      if (!t.active) continue;
+      const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy);
+      if (d <= range + t.size && Math.abs(angDiff(aim, Math.atan2(dy, dx))) <= arc / 2 + 0.3) damageTrap(t, stats.damage);
+    }
     if (p.hero.heavy) shake(2.2);
   }
 
@@ -1790,6 +1928,7 @@
         if (!c.dead && dist(c.x, c.y, p.x, p.y) < radius + 14) breakCrate(c);
       }
     }
+    if (opts.breakTraps !== false) damageTrapsInRadius(p.x, p.y, radius, stats.damage * Math.max(0.8, mult * 0.6));
   }
 
   function castSkill() {
@@ -1798,7 +1937,8 @@
     if (p.skillCd > 0) return;
     const id = p.hero.skill.id;
     const dmgBase = stats.damage;
-    p.skillCd = stats.skillCdMax;
+    p.skillCd = p.hero.skill.cd * stats.skillCdMult;
+    p.skillCdMax = p.skillCd;
     p.skillFlash = 0.45;
     p.invuln = Math.max(p.invuln, 0.25);
     switch (id) {
@@ -1911,166 +2051,160 @@
     updateHud();
   }
 
-  // 新增技能切换功能
+  // 当前选中的技能（0 = 主技能，1 = 第二技能）
+  function activeSkillDef() {
+    if (!player) return null;
+    const h = player.hero;
+    return player.skillSlot === 1 && h.skill2 ? h.skill2 : h.skill;
+  }
+  function refreshSkillUI() {
+    if (!player) return;
+    const sk = activeSkillDef();
+    if (!sk) return;
+    if (els.skillName) els.skillName.textContent = sk.name;
+    if (els.skillSlotTag) els.skillSlotTag.textContent = (player.skillSlot === 1 ? '技能 II' : '技能 I');
+    if (els.skillBtn) els.skillBtn.title = sk.name + ' — ' + sk.desc + '（右键释放，← / → 切换技能）';
+    if (els.skillSwitchBtn) els.skillSwitchBtn.setAttribute('aria-label', '切换技能：当前 ' + sk.name);
+  }
+  function toggleSkillSlot() {
+    if (!player || !player.hero.skill2) return;
+    player.skillSlot = player.skillSlot === 1 ? 0 : 1;
+    refreshSkillUI();
+    ensureAudio();
+    const sk = activeSkillDef();
+    sfx('click');
+    toast('切换技能 · ' + sk.name, sk.desc, HERO_ICON[player.hero.id] || 'i-sword');
+  }
+  function castActiveSkill() {
+    if (state !== 'playing' || !player || player.dead) return;
+    if (player.skillSlot === 1) castAlternateSkill();
+    else castSkill();
+  }
+
+  // 第二技能：每个英雄各有一个独立的副技能（右键释放当前选中的技能，← / → 切换）
   function castAlternateSkill() {
     if (state !== 'playing' || !player || player.dead) return;
     const p = player;
     if (p.skillCd > 0) return;
-    
     const hero = p.hero;
-    let skillId = '';
-    
-    // 根据英雄类型切换不同的技能
-    switch(hero.id) {
-      case 'blade':
-        // 剑士的第二个技能：旋风斩（已实现为原技能）
-        skillId = 'whirl';
+    const s2 = hero.skill2;
+    if (!s2) return;
+    const id = s2.id;
+    const dmgBase = stats.damage;
+    p.skillCd = s2.cd * stats.skillCdMult;
+    p.skillCdMax = p.skillCd;
+    p.skillFlash = 0.45;
+    p.invuln = Math.max(p.invuln, 0.25);
+    switch (id) {
+      case 'bladeWave': {
+        const ang = p.aim;
+        sfx('slash');
+        spawnPlayerProj(ang, { type: 'wave', speed: 640, life: 0.78, r: 18, dmg: dmgBase * 1.8, pierce: 99, explode: 0 });
+        clearProjectilesAlong(p.x, p.y, p.x + Math.cos(ang) * 170, p.y + Math.sin(ang) * 170, 44);
+        slashes.push({ x: p.x, y: p.y, angle: ang, range: 78, arc: 1.4, life: 0.2, max: 0.2, color: p.hero.colors.accent, heavy: true, dir: 1 });
+        shockwave(p.x, p.y, 10, 70, p.hero.colors.accent, 0.35, 4);
+        burstParticles(p.x + Math.cos(ang) * 20, p.y + Math.sin(ang) * 20, 14, p.hero.colors.accent, 200, { angle: ang, spread: 0.5, size: 3, glow: true });
+        shake(5);
+        toast('裂空剑气', '贯穿剑气 · 斩落沿途飞行物', 'i-sword');
         break;
-      case 'ranger':
-        // 弓箭手的第二个技能：疾风连射（已实现为原技能）
-        skillId = 'swiftVolley';
+      }
+      case 'piercingShot': {
+        const ang = p.aim;
+        sfx('skill'); sfx('bow');
+        spawnPlayerProj(ang, { type: 'arrow', speed: 900, life: 1.05, r: 8, dmg: dmgBase * 1.5, pierce: 99, fixedRoll: { crit: true, mult: stats.critMult } });
+        clearProjectilesAlong(p.x, p.y, p.x + Math.cos(ang) * 260, p.y + Math.sin(ang) * 260, 30);
+        shockwave(p.x, p.y, 8, 56, '#b8ff9e', 0.3, 3);
+        burstParticles(p.x + Math.cos(ang) * 16, p.y + Math.sin(ang) * 16, 12, '#b8ff9e', 220, { angle: ang, spread: 0.35, size: 3, glow: true });
+        shake(4);
+        toast('穿云箭', '必定暴击 · 穿透沿途所有敌人', 'i-bow');
         break;
-      case 'pyromancer':
-        // 术士的第二个技能：烈焰新星（已实现为原技能）
-        skillId = 'flameNova';
-        break;
-      case 'berserker':
-        // 狂战士的第二个技能：战吼（已实现为原技能）
-        skillId = 'warCry';
-        break;
-      case 'assassin':
-        // 刺客的第二个技能：影袭（已实现为原技能）
-        skillId = 'shadowStrike';
-        break;
-      case 'cleric':
-        // 圣职者的第二个技能：圣光庇护（已实现为原技能）
-        skillId = 'sanctuary';
-        break;
-    }
-    
-    if (!skillId) return;
-    
-    // 为每个英雄添加一个额外的技能
-    const skillName = hero.skill.name;
-    switch(skillId) {
-      case 'whirl':
-        // 剑士的第二个技能：旋风斩（原技能）
-        p.skillCd = stats.skillCdMax;
-        p.skillFlash = 0.45;
-        p.invuln = Math.max(p.invuln, 0.6);
-        sfx('whirl');
-        hitAoe(94, 1.6, 340);
-        shockwave(p.x, p.y, 14, 100, p.hero.colors.accent, 0.4, 5);
-        burstParticles(p.x, p.y, 20, p.hero.colors.accent, 220, { size: 3, glow: true });
-        shake(6);
-        toast('旋风斩', '攻击周围敌人并击退，期间短暂无敌', 'i-sword');
-        break;
-      case 'swiftVolley':
-        // 弓箭手的第二个技能：疾风连射（原技能）
-        p.skillCd = stats.skillCdMax;
-        p.buffSwift = 3.0;
-        recalcStats();
-        sfx('skill');
-        const n = 7 + Math.min(3, stats.extraProj);
-        for (let i = 0; i < n; i++) {
-          const off = lerp(-0.62, 0.62, n === 1 ? 0.5 : i / (n - 1));
-          spawnPlayerProj(p.aim + off, { type: 'arrow', speed: 560 });
+      }
+      case 'meteor': {
+        const ang = p.aim;
+        let tx = p.x + Math.cos(ang) * 150, ty = p.y + Math.sin(ang) * 150;
+        for (let i = 15; i >= 1; i--) {
+          const cx = p.x + Math.cos(ang) * 150 * i / 15, cy = p.y + Math.sin(ang) * 150 * i / 15;
+          if (!circleHitsWall(cx, cy, 22)) { tx = cx; ty = cy; break; }
         }
-        sfx('bow');
-        burstParticles(p.x, p.y - 2, 16, '#b8ff9e', 180, { angle: p.aim, spread: 0.6, size: 3, glow: true });
-        toast('疾风连射', '攻速翻倍 · 箭矢穿透 +1（3 秒）', 'i-bow');
-        break;
-      case 'flameNova':
-        // 术士的第二个技能：烈焰新星（原技能）
-        p.skillCd = stats.skillCdMax;
         sfx('nova');
-        hitAoe(104, 1.5, 280);
-        const n = 14;
-        for (let i = 0; i < n; i++) {
-          const a = i / n * TAU + rand(-0.06, 0.06);
-          spawnPlayerProj(a, { type: 'fireball', x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, speed: 340, r: 7, dmg: stats.damage * 0.8, pierce: 0, life: 1.15, explode: 44, aoeFrac: 0.5 });
-        }
-        shockwave(p.x, p.y, 12, 112, '#ff9a3c', 0.45, 6);
-        burstParticles(p.x, p.y, 26, '#ffb347', 250, { size: 4, glow: true });
-        shake(7);
-        p.invuln = Math.max(p.invuln, 0.4);
-        toast('烈焰新星', '释放一圈烈焰火球并引爆身边区域，同时焚毁近身飞行物', 'i-flame');
-        break;
-      case 'warCry':
-        // 狂战士的第二个技能：战吼（原技能）
-        p.skillCd = stats.skillCdMax;
-        p.buffCry = 4.5;
-        recalcStats();
-        sfx('warcry');
-        shockwave(p.x, p.y, 16, 190, '#ffb86b', 0.55, 6);
-        deflectProjectilesRadius(p.x, p.y, 190);
+        explodeAt(tx, ty, 96, dmgBase * 2.0, { color: '#ff8a3c' });
+        shockwave(tx, ty, 12, 112, '#ff9a3c', 0.5, 6);
+        shockwave(tx, ty, 6, 76, '#ffe2a1', 0.32, 3);
+        burstParticles(tx, ty, 36, '#ffb347', 300, { size: 4.5, glow: true });
+        // 爆炸点附近的地面危险区以友方爆炸形式追加一次小范围余波（不伤害玩家）
         const list = enemies.slice();
         for (let i = 0; i < list.length; i++) {
           const e = list[i];
           if (e.dead || e.spawnT > 0.25) continue;
-          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
-          if (d > 190 + e.r) continue;
-          const ang = Math.atan2(dy, dx);
-          const kb = 300 * (e.elite ? 0.5 : 1);
-          e.stunT = Math.max(e.stunT, 1.4); e.slowT = Math.max(e.slowT, 2.4); e.slowFrac = Math.max(e.slowFrac, 0.6);
-          e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
-          floatText('震慑', e.x, e.y - e.r - 12, '#ffe2a1', 9);
+          if (dist(tx, ty, e.x, e.y) > 150 + e.r) continue;
+          const a2 = Math.atan2(e.y - ty, e.x - tx);
+          e.stunT = Math.max(e.stunT, 0.6);
+          e.kx += Math.cos(a2) * 180; e.ky += Math.sin(a2) * 180;
         }
-        burstParticles(p.x, p.y, 22, '#ffb86b', 240, { size: 3.5, glow: true });
-        shake(8);
-        toast('战吼', '伤害 +35% · 移速 +20%（4.5 秒）', 'i-axe');
+        shake(9);
+        toast('陨火术', '在瞄准位置引爆陨石，大范围伤害并眩晕', 'i-flame');
         break;
-      case 'shadowStrike':
-        // 刺客的第二个技能：影袭（原技能）
-        p.skillCd = stats.skillCdMax;
+      }
+      case 'bullRush': {
         const ang = p.aim;
         sfx('dash');
         const hitSet = [];
-        const startX = p.x, startY = p.y;
         let px = p.x, py = p.y;
-        const step = 8, steps = Math.floor(184 / step);
+        const step = 8, steps = Math.floor(220 / step);
         for (let i = 0; i < steps; i++) {
           const nx = px + Math.cos(ang) * step, ny = py + Math.sin(ang) * step;
           if (circleHitsWall(nx, ny, p.r * 0.82)) break;
           px = nx; py = ny;
-          if (i % 3 === 0) afterimages.push({ x: px, y: py, aim: p.aim, hero: p.hero, life: 0.28, max: 0.28 });
+          if (i % 3 === 0) afterimages.push({ x: px, y: py, aim: p.aim, hero: p.hero, life: 0.26, max: 0.26 });
           const list = enemies.slice();
           for (let j = 0; j < list.length; j++) {
             const e = list[j];
             if (e.dead || e.spawnT > 0.25 || hitSet.indexOf(e.id) >= 0) continue;
-            if (dist(px, py, e.x, e.y) < 36 + e.r) {
+            if (dist(px, py, e.x, e.y) < 38 + e.r) {
               hitSet.push(e.id);
               const roll = rollCrit();
-              const kb = 140;
-              damageEnemy(e, stats.damage * 1.8 * roll.mult, { crit: roll.crit, kx: Math.cos(ang) * kb, ky: Math.sin(ang) * kb, srcX: px, srcY: py });
+              const kb = 340 * (e.elite ? 0.55 : 1);
+              damageEnemy(e, dmgBase * 2.0 * roll.mult, { crit: roll.crit, kx: Math.cos(ang) * kb, ky: Math.sin(ang) * kb, srcX: px, srcY: py });
+              if (!e.dead) { e.stunT = Math.max(e.stunT, 1.1); floatText('眩晕', e.x, e.y - e.r - 14, '#ffe2a1', 9); }
             }
           }
         }
-        clearProjectilesAlong(startX, startY, px, py, 34);
-        slashes.push({ x: px, y: py, angle: ang, range: 62, arc: 2.2, life: 0.22, max: 0.22, color: '#c9a6ff', heavy: false, dir: 1 });
+        clearProjectilesAlong(p.x, p.y, px, py, 40);
         p.x = px; p.y = py; p.kx = p.ky = 0;
-        p.invuln = Math.max(p.invuln, 0.55);
-        burstParticles(px, py, 18, '#c9a6ff', 200, { size: 3, glow: true });
+        p.invuln = Math.max(p.invuln, 0.6);
+        shockwave(px, py, 10, 70, '#ffb86b', 0.35, 4);
+        burstParticles(px, py, 20, '#ffb86b', 230, { size: 3.5, glow: true });
+        shake(7);
+        toast('蛮横冲锋', '向前猛冲 · 撞击眩晕并击退沿途敌人', 'i-axe');
+        break;
+      }
+      case 'bladeStorm': {
+        sfx('skill'); sfx('dagger');
+        const n = 10;
+        for (let i = 0; i < n; i++) {
+          const a = p.aim + i / n * TAU;
+          spawnPlayerProj(a, { type: 'dagger', speed: 540, life: 0.58, r: 5.5, dmg: dmgBase * 1.15, pierce: 2 });
+        }
+        shockwave(p.x, p.y, 10, 86, '#c9a6ff', 0.35, 4);
+        burstParticles(p.x, p.y, 22, '#c9a6ff', 230, { size: 3, glow: true });
+        p.invuln = Math.max(p.invuln, 0.35);
         shake(5);
-        toast('影袭', '瞬身突进，沿途敌人造成重创并斩落飞行物，期间无敌', 'i-dagger');
+        toast('千刃散', '向四周掷出一圈穿透短刃', 'i-dagger');
         break;
-      case 'sanctuary':
-        // 圣职者的第二个技能：圣光庇护（原技能）
-        p.skillCd = stats.skillCdMax;
+      }
+      case 'holyLance': {
+        const ang = p.aim;
         sfx('holy');
-        healPlayer(p.maxHp * 0.28, true);
-        floatText('+28% 生命', p.x, p.y - 26, '#7df2a8', 12);
-        p.invuln = Math.max(p.invuln, 0.85);
-        hitAoe(138, 1.6, 280);
-        shockwave(p.x, p.y, 14, 146, '#ffe9a8', 0.55, 6);
-        shockwave(p.x, p.y, 6, 105, '#fff6d6', 0.4, 3);
-        burstParticles(p.x, p.y, 30, '#ffe9a8', 230, { size: 3.5, glow: true, lifeMult: 1.4 });
-        flashWhite = Math.max(flashWhite, 0.14);
+        spawnPlayerProj(ang, { type: 'holy', speed: 760, life: 0.95, r: 16, dmg: dmgBase * 1.9, pierce: 99, explode: 0 });
+        clearProjectilesAlong(p.x, p.y, p.x + Math.cos(ang) * 250, p.y + Math.sin(ang) * 250, 46);
+        shockwave(p.x, p.y, 10, 64, '#ffe9a8', 0.35, 4);
+        burstParticles(p.x + Math.cos(ang) * 18, p.y + Math.sin(ang) * 18, 16, '#ffe9a8', 220, { angle: ang, spread: 0.4, size: 3, glow: true });
+        p.invuln = Math.max(p.invuln, 0.4);
         shake(4);
-        toast('圣光庇护', '回复 28% 最大生命，短暂无敌，净化击退周围敌人并震落附近飞行物', 'i-halo');
+        toast('圣光裁决', '贯穿圣光 · 击退敌人并斩落飞行物', 'i-halo');
         break;
+      }
     }
-    
     updateHud();
   }
 
@@ -2143,6 +2277,24 @@
     updateHud();
   }
 
+  // 找到玩家附近最近的未开启宝箱
+  function nearestClosedChest(maxDist) {
+    if (!map || !player) return null;
+    let best = null, bd = maxDist === undefined ? 40 : maxDist;
+    for (let i = 0; i < map.chests.length; i++) {
+      const ch = map.chests[i];
+      if (ch.opened) continue;
+      const d = dist(player.x, player.y, ch.x, ch.y);
+      if (d < bd) { bd = d; best = ch; }
+    }
+    return best;
+  }
+  function tryOpenNearestChest() {
+    const ch = nearestClosedChest(40);
+    if (ch) { openChest(ch); return true; }
+    return false;
+  }
+
   function updateInteractions(dt) {
     const p = player;
     // 走近流浪商人只做标记（不弹出窗口，装备展示在他下方，按数字键购买）
@@ -2153,10 +2305,7 @@
     for (let i = 0; i < map.chests.length; i++) {
       const ch = map.chests[i];
       if (ch.warnT > 0) ch.warnT -= dt;
-      // 空格键开启箱子
-      if (!ch.opened && dist(p.x, p.y, ch.x, ch.y) < 34) {
-        openChest(ch);
-      }
+      // 宝箱需要靠近后按空格键开启（不再自动开启）
     }
     for (let i = 0; i < map.runes.length; i++) {
       const r = map.runes[i];
@@ -2199,8 +2348,8 @@
     let mx = 0, my = 0;
     if (joystick.active) { mx = joystick.dx; my = joystick.dy; }
     else {
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+      if (keys.has('KeyA')) mx -= 1;
+      if (keys.has('KeyD')) mx += 1;
       if (keys.has('KeyW') || keys.has('ArrowUp')) my -= 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) my += 1;
     }
@@ -2276,6 +2425,7 @@
       damageEnemy(e, dmg * roll.mult, { crit: roll.crit, kx: Math.cos(ang) * 140, ky: Math.sin(ang) * 140, srcX: x, srcY: y, noBurst: opts.noBurst, chain: opts.chain });
     }
     if (opts.breakCrates !== false) { for (let i = 0; i < map.crates.length; i++) { const c = map.crates[i]; if (!c.dead && dist(c.x, c.y, x, y) < radius + 10) breakCrate(c); } }
+    if (opts.breakTraps !== false) damageTrapsInRadius(x, y, radius, dmg * (opts.trapDmgFrac === undefined ? 0.5 : opts.trapDmgFrac));
     if (!opts.silent) shake(Math.min(6, radius * 0.05));
   }
 
@@ -2388,7 +2538,7 @@
     if (!map.isBossFloor && map.shop && !map.shop.found) obj += ' · 找流浪商人买装备';
     setText(els.objectiveText, obj);
     els.objectiveText.classList.toggle('is-hot', hot);
-    const cdFrac = stats.skillCdMax > 0 ? clamp(player.skillCd / stats.skillCdMax, 0, 1) : 0;
+    const cdFrac = (player.skillCdMax || stats.skillCdMax) > 0 ? clamp(player.skillCd / (player.skillCdMax || stats.skillCdMax), 0, 1) : 0;
     els.skillBtn.style.setProperty('--cd', cdFrac.toFixed(3));
     const cooling = player.skillCd > 0.05;
     if (els.skillBtn.classList.contains('is-cooling') !== cooling) {
@@ -2396,6 +2546,10 @@
       els.skillBtn.classList.toggle('is-ready', !cooling);
     }
     setText(els.skillCd, cooling ? (player.skillCd >= 1 ? String(Math.ceil(player.skillCd)) : player.skillCd.toFixed(1)) : '');
+    if (els.interactBtn) {
+      const touchOn = isTouch || document.body.classList.contains('show-touch');
+      els.interactBtn.classList.toggle('is-hidden', !(touchOn && !!nearestClosedChest(44)));
+    }
     updateBossBar();
   }
 
@@ -2744,7 +2898,7 @@
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
-      if (Math.random() < dt * 20) addParticle(b.x, b.y, -b.vx * 0.06, -b.vy * 0.06, 0.3, b.type === 'arrow' ? 1.6 : 2.6, b.type === 'homing' ? '#c9a6ff' : '#ff9a6b', { glow: true, drag: 2 });
+      if (Math.random() < dt * 20) addParticle(b.x, b.y, -b.vx * 0.06, -b.vy * 0.06, 0.3, b.type === 'arrow' ? 1.6 : 2.6, b.type === 'homing' ? '#c9a6ff' : b.type === 'poison' ? '#8fd15a' : '#ff9a6b', { glow: true, drag: 2 });
       if (circleHitsWall(b.x, b.y, 3)) { b.dead = true; burstParticles(b.x, b.y, 4, '#ffb36b', 80, { size: 2, lifeMult: 0.5 }); continue; }
       if (dist(b.x, b.y, p.x, p.y) < b.r + p.r) {
         b.dead = true;
@@ -2789,6 +2943,8 @@
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.type === 'fireball' && Math.random() < dt * 40) addParticle(b.x + rand(-3, 3), b.y + rand(-3, 3), -b.vx * 0.05, -b.vy * 0.05, 0.3, 3.2, '#ffb347', { glow: true, drag: 2 });
       if (b.type === 'orb' && Math.random() < dt * 30) addParticle(b.x, b.y, rand(-12, 12), rand(-12, 12), 0.3, 2.4, '#ffe9a8', { glow: true, drag: 2 });
+      if (b.type === 'wave' && Math.random() < dt * 45) addParticle(b.x + rand(-6, 6), b.y + rand(-8, 8), -b.vx * 0.05, -b.vy * 0.05, 0.28, 2.8, '#ffd166', { glow: true, drag: 2 });
+      if (b.type === 'holy' && Math.random() < dt * 45) addParticle(b.x + rand(-6, 6), b.y + rand(-6, 6), -b.vx * 0.04, -b.vy * 0.04, 0.3, 2.8, '#ffe9a8', { glow: true, drag: 2 });
       if (circleHitsWall(b.x, b.y, Math.min(6, b.r))) {
         if (b.type === 'fireball' && b.explode > 0) explodeAt(b.x - b.vx * dt * 0.5, b.y - b.vy * dt * 0.5, b.explode, aoeDmg, { exclude: b.hits, color: '#ffb347' });
         else burstParticles(b.x, b.y, 3, '#cfd6ff', 80, { size: 2, lifeMult: 0.5 });
@@ -2811,6 +2967,19 @@
         }
         if (b.pierce > 0) b.pierce--;
         else { b.dead = true; break; }
+      }
+      if (b.dead) continue;
+      // 弹丸命中机关：造成伤害并按其穿透属性决定是否继续飞行
+      for (let j = 0; j < traps.length; j++) {
+        const tr = traps[j];
+        if (!tr.active) continue;
+        if (Math.abs(tr.x - b.x) < tr.size + b.r && Math.abs(tr.y - b.y) < tr.size + b.r) {
+          damageTrap(tr, b.dmg);
+          if (b.type === 'fireball' && b.explode > 0) { explodeAt(b.x, b.y, b.explode, aoeDmg, { exclude: b.hits, color: '#ffb347' }); b.dead = true; }
+          else if (b.pierce > 0) b.pierce--;
+          else b.dead = true;
+          break;
+        }
       }
       if (b.dead) continue;
       for (let j = 0; j < map.crates.length; j++) {
@@ -2967,16 +3136,7 @@
     if (state === 'playing') updateTraps(dt);  // 添加机关更新
     updateEffects(dt);
     updateCamera(dt);
-    
-    // 检查Boss是否被击败
-    checkBossDefeat();
-    
     updateHud();
-  }
-
-  // 新增：机关更新函数
-  function updateTraps(dt) {
-    // 机关更新逻辑已在updateTraps函数中实现
   }
 
   /* ===== PART6 ===== */
@@ -3763,6 +3923,22 @@
       g.fillStyle = '#6b4a2c'; g.fillRect(-11, -1.6, 5, 3.2);
       g.fillStyle = b.crit ? '#ffe2a1' : '#e6edf8'; g.beginPath(); g.moveTo(-6, -2.4); g.lineTo(8, -1.8); g.lineTo(13, 0); g.lineTo(8, 1.8); g.lineTo(-6, 2.4); g.closePath(); g.fill();
       g.fillStyle = 'rgba(255,255,255,.65)'; g.fillRect(-5, -1.4, 10, 1);
+    } else if (b.type === 'wave') {
+      g.rotate(b.angle);
+      glowCircle(g, 4, 0, 34, 'rgba(255,226,161,.55)', 'rgba(255,190,90,0)');
+      g.strokeStyle = '#fff2cf'; g.lineWidth = 5; g.lineCap = 'round';
+      g.beginPath(); g.arc(-10, 0, 22, -0.95, 0.95); g.stroke();
+      g.strokeStyle = 'rgba(242,196,107,.85)'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(-15, 0, 27, -0.75, 0.75); g.stroke();
+      g.fillStyle = '#ffe2a1'; g.beginPath(); g.moveTo(20, 0); g.lineTo(6, -8); g.lineTo(9, 0); g.lineTo(6, 8); g.closePath(); g.fill();
+    } else if (b.type === 'holy') {
+      g.rotate(b.angle);
+      glowCircle(g, 2, 0, 32, 'rgba(255,240,190,.8)', 'rgba(255,214,110,0)');
+      g.fillStyle = '#fff8dc';
+      g.beginPath(); g.moveTo(24, 0); g.lineTo(8, -7); g.lineTo(-12, -5); g.lineTo(-18, 0); g.lineTo(-12, 5); g.lineTo(8, 7); g.closePath(); g.fill();
+      g.fillStyle = '#ffd166'; g.beginPath(); g.arc(6, 0, 3.6, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(255,236,170,.9)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-22, -8); g.lineTo(-30, -8); g.moveTo(-22, 8); g.lineTo(-30, 8); g.stroke();
     } else {
       glowCircle(g, 0, 0, 16, 'rgba(255,236,170,.6)', 'rgba(255,220,130,0)');
       g.strokeStyle = 'rgba(255,225,150,.85)'; g.lineWidth = 1.8; g.beginPath(); g.arc(0, 0, 8 + Math.sin(t * 8 + b.phase) * 1.2, 0, TAU); g.stroke();
@@ -3785,6 +3961,10 @@
       glowCircle(g, 0, 0, 13, 'rgba(190,130,255,.7)', 'rgba(130,80,255,0)');
       g.fillStyle = '#c79cff'; g.beginPath(); g.arc(0, 0, 5.2, 0, TAU); g.fill();
       g.fillStyle = '#f2e6ff'; g.beginPath(); g.arc(0, 0, 2.4, 0, TAU); g.fill();
+    } else if (b.type === 'poison') {
+      glowCircle(g, 0, 0, 16, 'rgba(143,209,90,.7)', 'rgba(80,150,40,0)');
+      g.fillStyle = '#7cc24a'; g.beginPath(); g.arc(0, 0, 6.2, 0, TAU); g.fill();
+      g.fillStyle = '#d8ffb0'; g.beginPath(); g.arc(-1.6, -1.6, 2.4, 0, TAU); g.fill();
     } else {
       glowCircle(g, 0, 0, 11, 'rgba(255,110,90,.7)', 'rgba(255,70,50,0)');
       g.fillStyle = '#ff7a5c'; g.beginPath(); g.arc(0, 0, b.r, 0, TAU); g.fill();
@@ -3920,6 +4100,7 @@
     for (let i = 0; i < map.runes.length; i++) drawRuneFloor(ctx, map.runes[i], th.accent, t, false);
     drawPortalFloor(ctx, map.portal, t);
     for (let i = 0; i < hazards.length; i++) drawHazardFloor(ctx, hazards[i], t);
+    for (let i = 0; i < traps.length; i++) drawTrap(ctx, traps[i], t);
     for (let i = 0; i < shockwaves.length; i++) drawShockwave(ctx, shockwaves[i]);
     for (let i = 0; i < afterimages.length; i++) { const a = afterimages[i]; drawHeroSprite(ctx, a.hero, a.x, a.y, { aim: a.aim, time: t, alpha: clamp(a.life / a.max, 0, 1) * 0.42, gear: player ? player.gear : null }); }
     for (let i = 0; i < pickups.length; i++) drawPickupSprite(ctx, pickups[i], t);
@@ -3975,6 +4156,23 @@
     for (let i = 0; i < map.torches.length; i++) drawTorchFlame(ctx, map.torches[i], t);
     for (let i = 0; i < map.runes.length; i++) drawRuneFloor(ctx, map.runes[i], th.accent, t, true);
     drawPortalEmissive(ctx, map.portal, t, map.portal.progress);
+    // 靠近未开启的宝箱时显示“空格开启”提示
+    if (!isTouch && state === 'playing') {
+      for (let i = 0; i < map.chests.length; i++) {
+        const ch = map.chests[i];
+        if (ch.opened || dist(player.x, player.y, ch.x, ch.y) >= 44) continue;
+        const bx = ch.x, by = ch.y - 36 + Math.sin(t * 4 + ch.pulse) * 2;
+        ctx.save();
+        ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const label = '空格 开启';
+        const w = ctx.measureText(label).width + 16;
+        ctx.fillStyle = 'rgba(16,13,28,.88)'; ctx.strokeStyle = 'rgba(242,196,107,.7)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - w / 2, by - 10, w, 20, 8) : ctx.rect(bx - w / 2, by - 10, w, 20);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe2a1'; ctx.fillText(label, bx, by + 1);
+        ctx.restore();
+      }
+    }
     for (let i = 0; i < eprojs.length; i++) drawEnemyProj(ctx, eprojs[i], t);
     drawParticles(ctx, true);
     if (!isTouch && state === 'playing') {
@@ -4224,29 +4422,18 @@
         return;
       }
       if (code === 'Escape' || code === 'KeyP') { if (!ev.repeat) doPauseToggle(); return; }
-      if (code === 'Space' || code === 'KeyL') { 
-        if (state === 'playing' && !ev.repeat) { 
-          ensureAudio(); 
-          // 空格键用于开启箱子或使用技能
-          const p = player;
-          if (p) {
-            // 检查是否在箱子附近
-            let nearChest = false;
-            for (let i = 0; i < map.chests.length; i++) {
-              const ch = map.chests[i];
-              if (!ch.opened && dist(p.x, p.y, ch.x, ch.y) < 34) {
-                nearChest = true;
-                openChest(ch);
-                break;
-              }
-            }
-            // 如果不在箱子附近，则释放技能
-            if (!nearChest) {
-              castSkill();
-            }
-          }
-        } 
-        return; 
+      // ← / → 切换主技能与第二技能
+      if (code === 'ArrowLeft' || code === 'ArrowRight') {
+        if (state === 'playing' && !ev.repeat) toggleSkillSlot();
+        return;
+      }
+      // 空格键：仅用于开启附近的宝箱（不释放技能）
+      if (code === 'Space' || code === 'KeyL') {
+        if (state === 'playing' && !ev.repeat) {
+          ensureAudio();
+          tryOpenNearestChest();
+        }
+        return;
       }
       // 数字键 1 / 2 / 3：向流浪商人购买对应的装备
       if (code === 'Digit1' || code === 'Numpad1' || code === 'Digit2' || code === 'Numpad2' || code === 'Digit3' || code === 'Numpad3') {
@@ -4269,7 +4456,7 @@
       mouse.cx = ev.clientX; mouse.cy = ev.clientY;
       updateMouseWorld();
       if (ev.button === 0) mouse.down = true;
-      else if (ev.button === 2) { ev.preventDefault(); castSkill(); }
+      else if (ev.button === 2) { ev.preventDefault(); castActiveSkill(); }
     });
     window.addEventListener('mouseup', function (ev) { if (ev.button === 0) mouse.down = false; });
     window.addEventListener('contextmenu', function (ev) { if (ev.target === canvas) ev.preventDefault(); });
@@ -4310,11 +4497,29 @@
       ev.preventDefault();
       if (ev.pointerType === 'touch') enableTouch(true);
       ensureAudio();
-      castSkill();
+      castActiveSkill();
     });
     els.skillBtn.addEventListener('click', function (ev) {
-      if (ev.detail === 0) { ensureAudio(); castSkill(); }
+      if (ev.detail === 0) { ensureAudio(); castActiveSkill(); }
     });
+    if (els.skillSwitchBtn) {
+      els.skillSwitchBtn.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        if (ev.pointerType === 'touch') enableTouch(true);
+        toggleSkillSlot();
+      });
+      els.skillSwitchBtn.addEventListener('click', function (ev) {
+        if (ev.detail === 0) toggleSkillSlot();
+      });
+    }
+    if (els.interactBtn) {
+      els.interactBtn.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        if (ev.pointerType === 'touch') enableTouch(true);
+        ensureAudio();
+        if (state === 'playing') tryOpenNearestChest();
+      });
+    }
 
     // 菜单按钮
     els.startBtn.addEventListener('click', function () { blurActive(); startRun(); });
@@ -4404,20 +4609,6 @@
     requestAnimationFrame(frame);
   }
 
-  // 添加到文件末尾，确保所有函数都已定义
-  function init() {
-    if (window.GameAudio && meta.soundOn === false) window.GameAudio.setEnabled(false);
-    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    if (coarse) { isTouch = true; document.body.classList.add('show-touch'); }
-    resize();
-    refreshMenu();
-    els.hud.classList.add('is-hidden');
-    setState('menu');
-    initMenuScene();
-    bindEvents();
-    requestAnimationFrame(frame);
-  }
-
   // 调试接口（便于自动化测试；不影响正常游玩）
   window.__ds = {
     get state() { return state; }, get player() { return player; }, get run() { return run; }, get map() { return map; }, get stats() { return stats; },
@@ -4426,7 +4617,7 @@
     get isTouch() { return isTouch; }, get keys() { return keys; }, get traps() { return traps; },
     startRun: startRun, enterFloor: enterFloor, nextFloor: nextFloor,
     damageEnemy: damageEnemy, spawnEnemy: spawnEnemy, killEnemy: killEnemy,
-    pauseGame: pauseGame, resumeGame: resumeGame, endRun: endRun, castSkill: castSkill, castAlternateSkill: castAlternateSkill, activateRune: activateRune, checkPortal: checkPortal,
+    pauseGame: pauseGame, resumeGame: resumeGame, endRun: endRun, castSkill: castSkill, castAlternateSkill: castAlternateSkill, castActiveSkill: castActiveSkill, toggleSkillSlot: toggleSkillSlot, activateRune: activateRune, checkPortal: checkPortal,
     computeFlow: computeFlow, generateMap: generateMap, hurtPlayer: hurtPlayer, enemyExplode: enemyExplode, addHazard: addHazard,
     addEnemyProjectile: addEnemyProjectile, refreshMenu: refreshMenu, toggleSound: toggleSound, goHome: goHome, openChest: openChest,
     spawnPickup: spawnPickup, spawnLootItem: spawnLootItem, addXp: addXp, recalcStats: recalcStats, saveMeta: saveMeta, updateHud: updateHud, selectHero: selectHero,
@@ -4439,7 +4630,7 @@
     setMouseDown: function (v) { mouse.down = !!v; },
     aimAt: function (x, y) { if (player) player.aim = Math.atan2(y - player.y, x - player.x); },
     teleport: function (x, y) { if (player) { player.x = x; player.y = y; cam.x = x; cam.y = y; } },
-    breakTrap: breakTrap
+    breakTrap: breakTrap, damageTrap: damageTrap, spawnTrap: spawnTrap, nearestClosedChest: nearestClosedChest, tryOpenNearestChest: tryOpenNearestChest
   };
 
   init();

@@ -9,6 +9,7 @@
       attack: 'arc', hp: 118, speed: 152, damage: 24, rate: 2.3, range: 64, arc: 1.75,
       knock: 170, crit: 0.08,
       skill: { id: 'whirl', name: '旋风斩', desc: '旋转挥砍周围所有敌人并击退，同时击落附近飞行物，期间短暂无敌。', cd: 5.0 },
+      skill2: { id: 'bladeWave', name: '裂空剑气', desc: '向前劈出一道贯穿剑气，重创沿途敌人并斩落路径上的飞行物。', cd: 4.0 },
       colors: { body: '#8fa8c8', cloth: '#3457a6', hair: '#dbe6ff', accent: '#ffd166', glow: '#7fb4ff' },
       cost: 0
     },
@@ -18,6 +19,7 @@
       attack: 'arrow', hp: 86, speed: 166, damage: 15, rate: 3.4, projSpeed: 580,
       knock: 60, crit: 0.12, pierce: 0,
       skill: { id: 'swiftVolley', name: '疾风连射', desc: '3 秒内攻击速度翻倍、箭矢额外穿透，并立刻射出一轮扇形箭雨。', cd: 5.0 },
+      skill2: { id: 'piercingShot', name: '穿云箭', desc: '射出一支高速贯穿巨箭，必定暴击并穿透沿途所有敌人。', cd: 4.2 },
       colors: { body: '#a9c9a0', cloth: '#2f6b45', hair: '#c96a3a', accent: '#f4e08a', glow: '#8ef0a8' },
       cost: 0
     },
@@ -27,6 +29,7 @@
       attack: 'fireball', hp: 96, speed: 146, damage: 26, rate: 1.9, projSpeed: 400,
       knock: 90, crit: 0.08, pierce: 0, explode: 44, aoeFrac: 0.6,
       skill: { id: 'flameNova', name: '烈焰新星', desc: '释放一圈烈焰火球并引爆身边区域，同时焚毁近身飞行物，造成大范围伤害。', cd: 6.0 },
+      skill2: { id: 'meteor', name: '陨火术', desc: '在瞄准位置召唤陨石轰击，造成大范围爆炸、击退并短暂眩晕敌人。', cd: 5.5 },
       colors: { body: '#e08a6a', cloth: '#7a2f5e', hair: '#ffb347', accent: '#ffcf5c', glow: '#ff8a3c' },
       cost: 80
     },
@@ -36,6 +39,7 @@
       attack: 'arc', hp: 152, speed: 140, damage: 40, rate: 1.55, range: 76, arc: 2.1,
       knock: 290, crit: 0.06, heavy: true,
       skill: { id: 'warCry', name: '战吼', desc: '震慑并击退周围敌人、震落附近飞行物，4.5 秒内伤害 +35%、移速 +20%。', cd: 8.0 },
+      skill2: { id: 'bullRush', name: '蛮横冲锋', desc: '向前方猛冲撞击沿途敌人，造成重创、强力击退并眩晕，冲锋期间无敌。', cd: 5.0 },
       colors: { body: '#d9a57e', cloth: '#7a2a24', hair: '#e07a3a', accent: '#ffd166', glow: '#ff7a4c' },
       cost: 140
     },
@@ -45,6 +49,7 @@
       attack: 'dagger', hp: 82, speed: 178, damage: 13, rate: 4.2, projSpeed: 650,
       knock: 50, crit: 0.22, pierce: 1, life: 0.34,
       skill: { id: 'shadowStrike', name: '影袭', desc: '朝瞄准方向瞬身突进，对沿途敌人造成重创并斩落飞行物，期间无敌。', cd: 3.6 },
+      skill2: { id: 'bladeStorm', name: '千刃散', desc: '向四周掷出一圈穿透短刃，造成大范围高额暴击伤害。', cd: 4.5 },
       colors: { body: '#b9a8d9', cloth: '#2a2148', hair: '#7a5cd6', accent: '#c9a6ff', glow: '#a57cff' },
       cost: 220
     },
@@ -54,6 +59,7 @@
       attack: 'orb', hp: 106, speed: 146, damage: 20, rate: 2.2, projSpeed: 360,
       knock: 90, crit: 0.08, pierce: 2, life: 0.95,
       skill: { id: 'sanctuary', name: '圣光庇护', desc: '回复 28% 最大生命，短暂无敌，净化击退周围敌人并震落附近飞行物。', cd: 10.0 },
+      skill2: { id: 'holyLance', name: '圣光裁决', desc: '射出一道贯穿圣光，灼烧并击退沿途敌人，击落路径上的飞行物。', cd: 4.5 },
       colors: { body: '#f1d9b8', cloth: '#e8e2f2', hair: '#f4d47a', accent: '#ffd166', glow: '#ffe9a8' },
       cost: 320
     }

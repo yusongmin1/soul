@@ -7,7 +7,7 @@
   <meta name="description" content="地牢之魂：回响 —— 俯视角动作 Roguelike 地牢探险。选择你的英雄，打开宝箱、收集金币、在流浪商人处购买装备，激活魂印开启传送门，在程序生成的地牢中对抗无尽怪物。">
   <title>地牢之魂：回响 · Dungeon Souls Echo</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141024'/%3E%3Cpath d='M16 5l7 9-7 13-7-13z' fill='%23f2c46b'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=20261217-6">
+  <link rel="stylesheet" href="css/style.css?v=20261218-1">
 </head>
 <body data-state="menu">
   <!-- 内联 SVG 图标库 -->
@@ -84,9 +84,10 @@
       <div id="hintBar" class="hint-bar glass">
         <span><kbd>WASD</kbd> 移动</span>
         <span><kbd>鼠标</kbd> 瞄准 / <kbd>左键</kbd> 攻击</span>
-        <span><kbd>空格</kbd> 技能</span>
+        <span><kbd>右键</kbd> 释放技能</span>
+        <span><kbd>←</kbd> / <kbd>→</kbd> 切换技能</span>
+        <span><kbd>空格</kbd> 开启宝箱</span>
         <span><kbd>Tab</kbd> 属性与装备</span>
-        <span><kbd>I</kbd> 背包</span>
         <span><kbd>P</kbd> 暂停</span>
       </div>
     </div>
@@ -116,17 +117,26 @@
       <button id="soundBtn" class="icon-btn glass" type="button" title="声音 (M)" aria-label="关闭声音" aria-pressed="true"><svg><use id="soundIcon" href="#i-volume"/></svg></button>
     </div>
 
-    <button id="skillBtn" class="skill-btn" type="button" title="英雄技能 (空格 / 右键)" aria-label="释放英雄技能">
+    <button id="skillBtn" class="skill-btn" type="button" title="英雄技能（右键释放，← / → 切换）" aria-label="释放当前选中的英雄技能">
       <span class="skill-ring"></span>
       <svg class="skill-icon"><use id="skillIcon" href="#i-sword"/></svg>
+      <span id="skillSlotTag" class="skill-slot-tag">技能 I</span>
       <span id="skillName" class="skill-name">旋风斩</span>
       <span id="skillCd" class="skill-cd"></span>
-      <kbd id="skillKey" class="skill-key">空格</kbd>
+      <kbd id="skillKey" class="skill-key">右键</kbd>
     </button>
 
     <div id="touchControls" aria-hidden="true">
       <div id="joystick" class="joystick"><div id="joystickKnob" class="joystick-knob"></div></div>
     </div>
+    <button id="skillSwitchBtn" class="skill-switch-btn" type="button" title="切换技能（← / →）" aria-label="切换技能">
+      <svg><use href="#i-restart"/></svg>
+      <span>切换</span>
+    </button>
+    <button id="interactBtn" class="interact-btn is-hidden" type="button" aria-label="开启附近的宝箱">
+      <svg><use href="#i-key"/></svg>
+      <span>开启宝箱</span>
+    </button>
   </div>
 
   <div id="toasts" aria-live="polite"></div>
@@ -162,18 +172,20 @@
 
       <div id="howPanel" class="how-panel glass is-hidden">
         <div class="how-grid">
-          <div><kbd>WASD</kbd> / <kbd>方向键</kbd><span>移动</span></div>
+          <div><kbd>WASD</kbd><span>移动</span></div>
           <div><kbd>鼠标</kbd><span>瞄准</span></div>
           <div><kbd>左键</kbd> / <kbd>J</kbd><span>攻击（可按住）</span></div>
-          <div><kbd>空格</kbd> / <kbd>右键</kbd><span>英雄技能</span></div>
+          <div><kbd>右键</kbd><span>释放当前技能</span></div>
+          <div><kbd>←</kbd> / <kbd>→</kbd><span>切换主技能 / 第二技能</span></div>
+          <div><kbd>空格</kbd><span>开启附近宝箱</span></div>
           <div><kbd>Tab</kbd> / <kbd>I</kbd> / <kbd>B</kbd><span>属性与装备</span></div>
           <div><kbd>P</kbd> / <kbd>Esc</kbd><span>暂停</span></div>
           <div><kbd>M</kbd><span>静音开关</span></div>
           <div><kbd>Enter</kbd><span>开始 / 再战</span></div>
           <div><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd><span>向商人购买装备</span></div>
         </div>
-        <p class="how-goal"><b>目标：</b>站在魂印上引导片刻将其激活；每激活一枚魂印都会在周围召唤一圈敌人。集齐本层全部魂印后传送门开启，走进传送门前往下一层。每 3 层是首领关卡：击败首领才能开启传送门。升级会自动提升生命与伤害，无需选择强化——普通木箱有 5% 概率掉落装备，掉落的装备会出现在地面并自动拾取；每层保底有一个需要钥匙开启的银宝箱，较低概率出现一个同样需要钥匙开启的金宝箱；普通宝箱有较低概率爆出钥匙。流浪商人一次只出售 3 件装备，装备与价格直接展示在他下方的地面上，靠近后按 1 / 2 / 3 键购买，买下任意一件后商人就会消失。已装备的武器、护甲与饰品会直接显示在角色身上。近战英雄挥砍与范围技能可以击落敌人的飞行物。主菜单可新开始游戏（重置进度）或备份/恢复存档。活得越深，带回的魂晶越多。</p>
-        <p class="how-goal mobile-only"><b>触屏：</b>左下角摇杆移动，自动瞄准并攻击最近的敌人，右下角按钮释放技能，顶部背包按钮可穿戴与出售装备。</p>
+        <p class="how-goal"><b>目标：</b>站在魂印上引导片刻将其激活；每激活一枚魂印都会在周围召唤一圈敌人。集齐本层全部魂印后传送门开启，走进传送门前往下一层。每 3 层是首领关卡：击败首领才能开启传送门。升级会自动提升生命与伤害，无需选择强化——普通木箱有 5% 概率掉落装备，掉落的装备会出现在地面，靠近即可拾取；普通木箱、银宝箱与金宝箱都需要走到近前按 <kbd>空格</kbd> 开启，不再自动打开。每层保底有一个需要钥匙开启的银宝箱，较低概率出现一个同样需要钥匙开启的金宝箱；普通宝箱有较低概率爆出钥匙。地牢中随机分布着机关：间歇地刺会周期性刺出，针刺与毒液喷射器会朝 4 / 8 个方向发射弹体——它们都会伤害你，但也可以被攻击、技能与弹丸击毁。流浪商人一次只出售 3 件装备，装备与价格直接展示在他下方的地面上，靠近后按 1 / 2 / 3 键购买，买下任意一件后商人就会消失。已装备的武器、护甲与饰品会直接显示在角色身上。近战英雄挥砍与范围技能可以击落敌人的飞行物。主菜单可新开始游戏（重置进度）或备份/恢复存档。活得越深，带回的魂晶越多。</p>
+        <p class="how-goal mobile-only"><b>触屏：</b>左下角摇杆移动，自动瞄准并攻击最近的敌人，右下角按钮释放当前技能，技能按钮左侧小按钮可切换主 / 第二技能，顶部背包按钮可穿戴与出售装备。靠近宝箱后点击提示即可开启。</p>
       </div>
 
       <div class="records">
@@ -295,8 +307,8 @@
     </div>
   </div>
 
-  <script src="js/data.js?v=20261217-6" defer></script>
-  <script src="js/audio.js?v=20261217-6" defer></script>
-  <script src="js/game.js?v=20261217-6" defer></script>
+  <script src="js/data.js?v=20261218-1" defer></script>
+  <script src="js/audio.js?v=20261218-1" defer></script>
+  <script src="js/game.js?v=20261218-1" defer></script>
 </body>
 </html>
